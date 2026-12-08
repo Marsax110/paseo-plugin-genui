@@ -91,7 +91,7 @@ export default function contribute(client: PluginClientContext) {
     async onSubmit({ args, paseo, agent }) {
       const prompt = args.trim()
         ? `${buildFullInstructions(true)}\n\n${args.trim()}`
-        : `${buildFullInstructions(true)}\n\nAcknowledge briefly and use \`\`\`ui blocks in your replies from now on.`;
+        : `${buildFullInstructions(true)}\n\nAcknowledge briefly and follow the Inline UI instructions in future replies.`;
       await paseo.agents.ref(agent.id).send(prompt);
     },
   });
