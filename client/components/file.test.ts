@@ -24,6 +24,33 @@ it("cancels raw navigation on the Pressable even when the parent link never rece
   expect(openFile).toHaveBeenCalledExactlyOnceWith("apps/example.user.js", 1);
 });
 
+it("reopens the same closed file for each chip without a different URL in between", () => {
+  const cwd = "/work/tree";
+  const file = `${cwd}/AGENTS.md`;
+  let tab: string | undefined;
+  let previous = "";
+  // Model a router that ignores repeated locations even after the file tab closes.
+  const pushState = vi.fn((_, __, url: string) => {
+    if (url !== previous) tab = Buffer.from(url.split("file%3A")[1]!, "base64url").toString();
+    previous = url;
+  });
+  const open = vi.fn(({ params }) => { tab = params.path; });
+  vi.stubGlobal("window", { location: { pathname: "/h/local/workspace/demo" }, history: { pushState }, dispatchEvent: vi.fn() });
+  vi.stubGlobal("PopStateEvent", Event);
+  try {
+    for (const [path, line] of [["/other/script.js", 1], ["AGENTS.md"], ["AGENTS.md", 10], [file], [file]] as const) {
+      tab = undefined;
+      expect(openWorkspaceFile(path, cwd, line, { open })).toBe(true);
+      expect(tab).toBe(path.startsWith("/") ? path : file);
+    }
+    expect(open).toHaveBeenCalledTimes(5);
+    expect(open).toHaveBeenNthCalledWith(3, { panelId: "paseo/file", params: { path: file, lineStart: 10 } });
+    expect(pushState).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("opens relative paths in the agent worktree and keeps absolute paths intact", () => {
   const pushState = vi.fn();
   vi.stubGlobal("window", { location: { pathname: "/h/local/workspace/demo" }, history: { pushState }, dispatchEvent: vi.fn() });

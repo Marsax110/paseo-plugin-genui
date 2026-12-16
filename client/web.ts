@@ -189,20 +189,34 @@ export function mountSandboxedAppIframe(
   };
 }
 
-/**
- * Opens a file in a workspace tab, resolving relative paths against the agent's cwd.
- * Older plugin SDKs need the host's `?open=file:<base64url path>` route. Web and desktop only.
- */
-export function openWorkspaceFile(path: string, cwd?: string | null): boolean {
-  const web = getWeb();
-  const win = web?.window;
-  if (!win?.location || !win.history || !win.dispatchEvent || !web?.PopStateEvent) return false;
+// The plugin still builds against the 0.14 SDK. Paseo 0.19+ exposes this panel API.
+export interface FileLayout {
+  open(target: { panelId: "paseo/file"; params: { path: string; lineStart?: number } }): unknown;
+}
+
+export function openWorkspaceFile(
+  path: string,
+  cwd?: string | null,
+  line?: number,
+  layout?: FileLayout,
+): boolean {
   if (!path.startsWith("/")) {
     if (!cwd?.startsWith("/") || /^[a-z][\w+.-]*:/i.test(path)) return false;
     const parts = path.split("/").filter((part) => part && part !== ".");
     if (!parts.length || parts.includes("..")) return false;
     path = `${cwd.replace(/\/+$/, "")}/${parts.join("/")}`;
   }
+  if (layout) {
+    // Issue a fresh command even when the last opened tab had this same path.
+    const lineStart = Math.round(line ?? 0);
+    const params = Number.isSafeInteger(lineStart) && lineStart > 0 ? { path, lineStart } : { path };
+    layout.open({ panelId: "paseo/file", params });
+    return true;
+  }
+  // Compatibility for older clients without workspaceLayout.
+  const web = getWeb();
+  const win = web?.window;
+  if (!win?.location || !win.history || !win.dispatchEvent || !web?.PopStateEvent) return false;
   const match = /^\/h\/[^/]+\/workspace\/[^/]+/.exec(win.location.pathname);
   if (match === null) return false;
   const token = btoa(unescape(encodeURIComponent(path))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

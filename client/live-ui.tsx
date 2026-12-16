@@ -21,7 +21,7 @@ import { RenderNodes } from "./render";
 import { clearQueue, queueOf, setQueued as setQueuedFor, useReplyQueue } from "./reply-queue";
 import { answerThenDeliver, DISMISSED_ANSWER } from "../shared/logic/answer";
 import { UiRuntimeContext, type UiRuntime } from "./runtime";
-import { canRenderWebIframe, mountSandboxedAppIframe, openWorkspaceFile, readStorage, writeStorage } from "./web";
+import { canRenderWebIframe, mountSandboxedAppIframe, openWorkspaceFile, readStorage, writeStorage, type FileLayout } from "./web";
 
 function readStoredValues(storageKey: string): Record<string, Value> {
   const raw = readStorage(storageKey);
@@ -516,12 +516,25 @@ export function TimelineBlockItem({
   theme,
   layout,
   playAudio,
+  workspaceLayout,
 }: PluginTimelineItemProps<GenUiBlockData> & {
   playAudio: UiRuntime["playAudio"];
+  workspaceLayout?: (workspaceId: string) => FileLayout;
 }) {
   const paseo = usePaseo();
-  const cwd = useAgent(agentId, (agent) => agent.cwd);
-  const openFile = useCallback((path: string) => openWorkspaceFile(path, cwd), [cwd]);
+  const toast = useToast();
+  const agent = useAgent(agentId, ({ cwd, workspaceId }) => ({ cwd, workspaceId }));
+  const openFile = useCallback((path: string, line?: number) => {
+    try {
+      if (workspaceLayout && !agent?.workspaceId) throw new Error("工作区尚未加载，请稍后再试");
+      const tabs = agent?.workspaceId ? workspaceLayout?.(agent.workspaceId) : undefined;
+      if (openWorkspaceFile(path, agent?.cwd, line, tabs)) return true;
+      toast.error("无法打开文件，请检查路径和当前工作区");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "无法打开文件");
+    }
+    return false;
+  }, [agent, workspaceLayout, toast]);
   const { language, code, complete, fenceIndex, messageId } = item.data;
   const stateKey = `paseo.genui:${agentId}:${messageId ?? timestamp.getTime()}:${fenceIndex}`;
 
