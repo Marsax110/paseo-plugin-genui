@@ -346,8 +346,10 @@ export function File({ props }: { props: Props }) {
   const chip = (
     <Pressable
       accessibilityRole="button"
-      onPress={() => {
-        if (!onWeb && openFile) void openFile(filePath, line ?? undefined);
+      onPress={(event) => {
+        // React Native Web stops propagation before the link can cancel navigation.
+        if (onWeb) event.preventDefault();
+        if (openFile) void openFile(filePath, line ?? undefined);
       }}
       style={{
         alignSelf: "flex-start",

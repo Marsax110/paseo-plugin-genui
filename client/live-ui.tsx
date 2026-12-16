@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { openExternalUrl, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { openExternalUrl, useAgent, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Icon, copyText, useRevealedText, useToast } from "@getpaseo/plugin/client/react-native";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -509,6 +509,8 @@ export function TimelineBlockItem({
   playAudio: UiRuntime["playAudio"];
 }) {
   const paseo = usePaseo();
+  const cwd = useAgent(agentId, (agent) => agent.cwd);
+  const openFile = useCallback((path: string) => openWorkspaceFile(path, cwd), [cwd]);
   const { language, code, complete, fenceIndex, messageId } = item.data;
   const stateKey = `paseo.genui:${agentId}:${messageId ?? timestamp.getTime()}:${fenceIndex}`;
 
@@ -530,7 +532,7 @@ export function TimelineBlockItem({
       stateKey={stateKey}
       scope={{ agentId }}
       send={send}
-      openFile={layout.platform === "web" ? openWorkspaceFile : null}
+      openFile={layout.platform === "web" ? openFile : null}
       playAudio={playAudio}
       theme={theme}
       compact={layout.compact}

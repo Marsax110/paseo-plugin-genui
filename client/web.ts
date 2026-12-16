@@ -190,15 +190,19 @@ export function mountSandboxedAppIframe(
 }
 
 /**
- * Opens an absolute file path in a file tab of the workspace on screen, the way the
- * host does for file links in chat. The plugin SDK has no call for it, so this goes
- * through the host's `?open=file:<base64url path>` route. Web and desktop only.
+ * Opens a file in a workspace tab, resolving relative paths against the agent's cwd.
+ * Older plugin SDKs need the host's `?open=file:<base64url path>` route. Web and desktop only.
  */
-export function openWorkspaceFile(path: string): boolean {
+export function openWorkspaceFile(path: string, cwd?: string | null): boolean {
   const web = getWeb();
   const win = web?.window;
   if (!win?.location || !win.history || !win.dispatchEvent || !web?.PopStateEvent) return false;
-  if (!path.startsWith("/")) return false;
+  if (!path.startsWith("/")) {
+    if (!cwd?.startsWith("/") || /^[a-z][\w+.-]*:/i.test(path)) return false;
+    const parts = path.split("/").filter((part) => part && part !== ".");
+    if (!parts.length || parts.includes("..")) return false;
+    path = `${cwd.replace(/\/+$/, "")}/${parts.join("/")}`;
+  }
   const match = /^\/h\/[^/]+\/workspace\/[^/]+/.exec(win.location.pathname);
   if (match === null) return false;
   const token = btoa(unescape(encodeURIComponent(path))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
