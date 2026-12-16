@@ -61,6 +61,15 @@ const webImageSchema = z.discriminatedUnion("ok", [
   webFailureSchema,
 ]);
 
+export const appPreviewRpc = defineRpc({
+  name: "genui.app_preview",
+  input: z.object({ html: z.string().min(1).max(512_000), styles: z.string().max(8192) }),
+  output: z.discriminatedUnion("ok", [
+    z.object({ ok: z.literal(true), dataUrl: z.string(), width: z.number(), height: z.number(), clipped: z.boolean() }),
+    z.object({ ok: z.literal(false), error: z.string() }),
+  ]),
+});
+
 export const loadDataRpc = defineRpc({
   name: "genui.load_data",
   input: z.object({ agentId: agentIdSchema, path: filePath, raw: z.boolean().optional() }),

@@ -110,7 +110,7 @@ addEventListener("load",measure);
 addEventListener("error",function(e){post({type:"error",message:String(e.message||"Script error")});});
 })();`;
 
-function buildSrcdoc(html: string, theme: PluginTheme): string {
+export function appStyles(theme: PluginTheme): string {
   const c = theme.colors;
   const vars = [
     `--background:${c.surface0}`,
@@ -127,13 +127,15 @@ function buildSrcdoc(html: string, theme: PluginTheme): string {
     `--warning:${c.statusWarning}`,
     `--destructive:${c.statusDanger}`,
   ].join(";");
+  return `<style>${BASE_STYLES}</style><style id="genui-theme">:root{${vars}}</style>`;
+}
+
+function buildSrcdoc(html: string, theme: PluginTheme): string {
   const doctype = "<!doctype html>";
   const metaCsp = '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">';
   const metaVp = '<meta name="viewport" content="width=device-width,initial-scale=1">';
-  const styleBase = "<style>" + BASE_STYLES + "</style>";
-  const styleTheme = '<style id="genui-theme">:root{' + vars + "}</style>";
   const scriptBoot = "<script>" + BOOTSTRAP + "</script>";
-  return [doctype, metaCsp, metaVp, styleBase, styleTheme, scriptBoot, html].join("\n");
+  return [doctype, metaCsp, metaVp, appStyles(theme), scriptBoot, html].join("\n");
 }
 
 export function mountSandboxedAppIframe(

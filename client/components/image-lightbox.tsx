@@ -31,15 +31,17 @@ type StageNode = {
 export function ImageLightbox({
   uri,
   title,
+  initialSize,
   onClose,
 }: {
   uri: string;
   title: string;
+  initialSize?: { width: number; height: number };
   onClose(): void;
 }) {
   const web = Platform.OS === "web";
   const viewport = useWindowDimensions();
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(initialSize ?? null);
   const [actual, setActual] = useState(false);
   const [stage, setStage] = useState<{ width: number; height: number } | null>(null);
   const [view, setView] = useState<LightboxView | null>(null);
@@ -47,6 +49,7 @@ export function ImageLightbox({
   const moved = useRef(false);
 
   useEffect(() => {
+    if (initialSize) return;
     let live = true;
     Image.getSize(
       uri,
@@ -58,7 +61,7 @@ export function ImageLightbox({
     return () => {
       live = false;
     };
-  }, [uri]);
+  }, [uri, initialSize]);
 
   const stageWidth = stage?.width ?? viewport.width;
   const stageHeight = stage?.height ?? Math.max(200, viewport.height - 96);
