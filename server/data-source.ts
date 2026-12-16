@@ -334,8 +334,12 @@ function resolvePluginRoot(): string {
   const paseoHome = process.env.PASEO_HOME || path.join(os.homedir(), ".paseo");
   try {
     const raw = readFileSync(path.join(paseoHome, "config.json"), "utf8");
-    const cfg = JSON.parse(raw) as { plugins?: Record<string, { path?: string }> };
-    for (const entry of Object.values(cfg.plugins ?? {})) {
+    const cfg = JSON.parse(raw) as { plugins?: Record<string, { path?: string; enabled?: boolean }> };
+    // A disabled registry copy may still have a gallery but lack local runtime dependencies.
+    const local = cfg.plugins?.["genui-local"];
+    const entries = [local, ...Object.values(cfg.plugins ?? {})];
+    for (const entry of entries) {
+      if (entry?.enabled === false) continue;
       if (typeof entry?.path === "string" && hasGallery(entry.path)) {
         cachedPluginRoot = entry.path;
         return entry.path;

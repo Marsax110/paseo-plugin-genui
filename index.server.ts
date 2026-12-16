@@ -7,11 +7,13 @@ import {
   hasDeferredInstructions,
   shouldSkipSpawnedAgent,
 } from "./shared/agent-scope";
+import { createAppPreview } from "./server/app-preview";
 import { buildFullInstructions, GENUI_MARKER } from "./shared/instructions";
 
 import { GENUI_OFF_ENV, genuiOptedOut } from "./shared/opt-out";
 import {
   appendDemoRpc,
+  appPreviewRpc,
   checkUiRpc,
   galleryAudioRpc,
   galleryDataRpc,
@@ -228,6 +230,7 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(uiExamplesRpc, ({ components }) => examplesReport(components));
 
+  server.handle(appPreviewRpc, createAppPreview());
   server.handle(galleryListRpc, async () => ({ names: await listGallery() }));
   server.handle(galleryGetRpc, async ({ name }) => ({ source: await readGallerySpec(name) }));
   server.handle(galleryDataRpc, ({ path, raw }) => loadGalleryFile(path, { raw }));
