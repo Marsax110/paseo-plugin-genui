@@ -1,5 +1,6 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
+import { Icon } from "@getpaseo/plugin/client/react-native";
 import React, { useEffect, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import type { HostTypography } from "../shared/logic/font";
@@ -43,11 +44,14 @@ export function AppPreview({ html, theme, typography }: { html: string; theme: P
         </Pressable>
       </View>
     );
+  const title = result.clipped ? "仅显示部分截图，无法交互" : "手机端仅显示截图，无法交互";
+  const marker = result.clipped ? theme.colors.statusWarning : theme.colors.accent;
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="放大 HTML 截图"
+        accessibilityLabel="放大静态截图"
+        accessibilityHint="仅放大图片，不能操作图中的控件"
         onPress={() => setZoomed(true)}
       >
         <Image
@@ -57,15 +61,30 @@ export function AppPreview({ html, theme, typography }: { html: string; theme: P
           style={{ width: "100%", aspectRatio: result.width / result.height, borderRadius: 8 }}
         />
       </Pressable>
-      <Text style={note}>
-        {result.clipped
-          ? "部分截图 · 点按放大，完整内容请在桌面端查看"
-          : "静态预览 · 点按放大，交互请在桌面端使用"}
-      </Text>
+      <View
+        style={{
+          backgroundColor: theme.colors.surface2,
+          borderLeftWidth: 3,
+          borderLeftColor: marker,
+          borderRadius: 8,
+          padding: 10,
+          gap: 4,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Icon name={result.clipped ? "AlertTriangle" : "Info"} size={16} color={marker} />
+          <Text style={{ flexShrink: 1, color: theme.colors.foreground, fontSize: 14, fontWeight: "600" }}>
+            {title}
+          </Text>
+        </View>
+        <Text style={{ color: theme.colors.foreground, fontSize: 13, lineHeight: 20 }}>
+          点图可放大。图中按钮不可用，动态内容可能缺失。要操作原页面，请在 Paseo 桌面端或网页版打开这条消息。
+        </Text>
+      </View>
       {zoomed && (
         <ImageLightbox
           uri={result.dataUrl}
-          title="HTML 预览"
+          title={result.clipped ? "部分截图 · 仅供查看" : "静态截图 · 仅供查看"}
           width={result.width}
           height={result.height}
           onClose={() => setZoomed(false)}
