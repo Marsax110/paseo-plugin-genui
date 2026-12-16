@@ -58,35 +58,77 @@ export function Diagram({ props }: { props: Props }) {
   return <InteractiveDiagram source={source} details={details} />;
 }
 
+const diagramModes = { interactive: "交互图", native: "原生图", source: "源码" } as const;
+type DiagramMode = keyof typeof diagramModes;
+
 function InteractiveDiagram({ source, details }: { source: string; details: readonly DiagramDetail[] }) {
   const { theme, compact } = useUiRuntime();
   const parsed = useMemo(() => parseDiagram(source), [source]);
   const [selectedDetail, setSelectedDetail] = useState<DiagramDetail | null>(null);
-  const [showCode, setShowCode] = useState(false);
+  const [mode, setMode] = useState<DiagramMode>("interactive");
   const [popped, setPopped] = useState(false);
   const [available, setAvailable] = useState(0);
   const [zoom, setZoom] = useState(1);
 
-  if (parsed.kind === "unsupported") {
-    return (
-      <View
-        style={{
-          borderRadius: 8,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface2,
-          padding: 10,
-        }}
-      >
-        <Text selectable style={{ color: theme.colors.foreground, fontFamily: "monospace", fontSize: 12 }}>
-          {source}
-        </Text>
-      </View>
-    );
-  }
+  // Use the original source, including statements the interactive parser skipped.
+  const nativeDiagram = <Markdown>{fence(source, "mermaid")}</Markdown>;
+  if (parsed.kind === "unsupported") return nativeDiagram;
+
+  const modeSwitch = (
+    <View
+      style={{ flexDirection: "row", padding: 2, borderRadius: 8, backgroundColor: theme.colors.surface2 }}
+    >
+      {(Object.keys(diagramModes) as DiagramMode[]).map((key) => {
+        const selected = mode === key;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => setMode(key)}
+            style={({ pressed }) => ({
+              paddingHorizontal: 9,
+              minHeight: compact ? 36 : 28,
+              justifyContent: "center",
+              borderRadius: 6,
+              backgroundColor: selected ? theme.colors.surface1 : "transparent",
+              opacity: pressed ? 0.65 : 1,
+            })}
+          >
+            <Text
+              style={{
+                color: selected ? theme.colors.accent : theme.colors.foregroundMuted,
+                fontSize: 12,
+                fontWeight: selected ? "600" : "400",
+              }}
+            >
+              {diagramModes[key]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const sourceView = (
+    <Text
+      selectable
+      style={{
+        color: theme.colors.foreground,
+        fontFamily: "monospace",
+        fontSize: 12,
+        backgroundColor: theme.colors.surface2,
+        padding: 10,
+        borderRadius: 8,
+      }}
+    >
+      {source}
+    </Text>
+  );
+  const alternateView = mode === "native" ? nativeDiagram : sourceView;
 
   const natural = naturalSize(parsed);
-  const baseScale = available > MIN_MEASURABLE ? Math.min(1.15, Math.max(0.55, available / natural.width)) : 1;
+  const baseScale =
+    available > MIN_MEASURABLE ? Math.min(1.15, Math.max(0.55, available / natural.width)) : 1;
   const fitZoom = fitRowZoom(baseScale, natural.width, available);
   const scale = baseScale * zoom;
   const box = {
@@ -101,89 +143,79 @@ function InteractiveDiagram({ source, details }: { source: string; details: read
 
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setZoom(zoomOut)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>−</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setZoom(fitZoom)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>
-            {Math.round(zoom * 100)}%
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setZoom(zoomIn)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>+</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setShowCode((s) => !s)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>
-            {showCode ? "Diagram" : "Mermaid"}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setPopped(true)}
-          style={{
-            paddingHorizontal: 8,
-            paddingVertical: 4,
-            borderRadius: 6,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          <Icon name="Maximize2" size={12} color={theme.colors.foregroundMuted} />
-        </Pressable>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 6,
+        }}
+      >
+        {modeSwitch}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {mode === "interactive" && (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setZoom(zoomOut)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                  backgroundColor: theme.colors.surface2,
+                }}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>−</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setZoom(fitZoom)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                  backgroundColor: theme.colors.surface2,
+                }}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>
+                  {Math.round(zoom * 100)}%
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setZoom(zoomIn)}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
+                  borderRadius: 6,
+                  backgroundColor: theme.colors.surface2,
+                }}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11.5 }}>+</Text>
+              </Pressable>
+            </>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="放大查看图表"
+            onPress={() => setPopped(true)}
+            style={{
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 6,
+              backgroundColor: theme.colors.surface2,
+            }}
+          >
+            <Icon name="Maximize2" size={12} color={theme.colors.foregroundMuted} />
+          </Pressable>
+        </View>
       </View>
 
       <View onLayout={onLayout} style={{ alignSelf: "stretch", height: 0 }} />
 
-      {showCode ? (
-        <View
-          style={{
-            borderRadius: 8,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface2,
-            padding: 10,
-          }}
-        >
-          <Text selectable style={{ color: theme.colors.foreground, fontFamily: "monospace", fontSize: 12 }}>
-            {source}
-          </Text>
-        </View>
+      {mode !== "interactive" ? (
+        alternateView
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={!compact}>
           <View style={box}>
@@ -209,7 +241,7 @@ function InteractiveDiagram({ source, details }: { source: string; details: read
         </ScrollView>
       )}
 
-      {selectedDetail !== null ? (
+      {mode === "interactive" && selectedDetail !== null ? (
         <View
           style={{
             borderRadius: 8,
@@ -246,17 +278,22 @@ function InteractiveDiagram({ source, details }: { source: string; details: read
           onOpenChange={setPopped}
         >
           <Modal.Content>
-            <SheetScrollView horizontal>
-              <Drawing
-                parsed={parsed}
-                theme={theme}
-                details={details}
-                selectedKey={selectedDetail?.key ?? null}
-                onSelectDetail={(detail) =>
-                  setSelectedDetail((prev) => (prev?.key === detail.key ? null : detail))
-                }
-              />
-            </SheetScrollView>
+            <View style={{ alignSelf: "flex-start", marginBottom: 8 }}>{modeSwitch}</View>
+            {mode !== "interactive" ? (
+              alternateView
+            ) : (
+              <SheetScrollView horizontal>
+                <Drawing
+                  parsed={parsed}
+                  theme={theme}
+                  details={details}
+                  selectedKey={selectedDetail?.key ?? null}
+                  onSelectDetail={(detail) =>
+                    setSelectedDetail((prev) => (prev?.key === detail.key ? null : detail))
+                  }
+                />
+              </SheetScrollView>
+            )}
           </Modal.Content>
         </Modal>
       ) : null}
