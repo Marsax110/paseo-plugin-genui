@@ -1,6 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon, Modal, ScrollView as SheetScrollView } from "@getpaseo/plugin/client/react-native";
+import { Markdown } from "@getpaseo/plugin/client/ui";
 import React, { useMemo, useState } from "react";
+import { fence } from "../../shared/core/fence";
 import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { parseFlowchart, type Flowchart, type NodeShape } from "../../shared/diagram/flowchart";
 import {
@@ -49,9 +51,15 @@ function naturalSize(parsed: DrawableDiagram): Size {
 }
 
 export function Diagram({ props }: { props: Props }) {
-  const { theme, compact } = useUiRuntime();
   const source = text(props.mermaid);
-  const details = useMemo(() => parseDetails(props.details) ?? [], [props.details]);
+  const details = parseDetails(props.details);
+  // Host Markdown renders Mermaid, but exposes no node click callbacks.
+  if (!details?.length) return <Markdown>{fence(source, "mermaid")}</Markdown>;
+  return <InteractiveDiagram source={source} details={details} />;
+}
+
+function InteractiveDiagram({ source, details }: { source: string; details: readonly DiagramDetail[] }) {
+  const { theme, compact } = useUiRuntime();
   const parsed = useMemo(() => parseDiagram(source), [source]);
   const [selectedDetail, setSelectedDetail] = useState<DiagramDetail | null>(null);
   const [showCode, setShowCode] = useState(false);
