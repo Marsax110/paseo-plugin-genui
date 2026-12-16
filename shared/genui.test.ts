@@ -15,6 +15,7 @@ import { COMPONENTS, type ComponentName } from "./core/catalog";
 import { checkSpec, findFences, renderReplyMarkdown } from "./fallback";
 import {
   AGENT_INSTRUCTIONS,
+  buildFullInstructions,
   CODE_WORK_INSTRUCTIONS,
   UI_REFERENCE,
   UI_REFERENCE_MORE,
@@ -33,6 +34,16 @@ import {
 type PaseoApi = PluginHandlerContext["paseo"];
 
 describe("paseo-plugin-genui core, instructions, and gallery", () => {
+  it.each([true, false])("includes file preview and source guidance with web lookups %s", (web) => {
+    const prompt = buildFullInstructions(web);
+    expect(prompt).toContain("workspace-relative paths");
+    expect(prompt).toContain("Markdown (.md, .markdown), omit the line number by default");
+    expect(prompt).toContain("File(path, 1) only to inspect raw Markdown");
+    expect(prompt).toContain("File(path, line) to open a specific source location");
+    expect(prompt).toContain("Snippet(path, from, to) to show relevant lines directly in chat");
+    expect(prompt).toContain('Button("Copy file", Copy(Load(path)))');
+  });
+
   it("compiles every example in the agent instructions cleanly", () => {
     for (const section of [
       UI_REFERENCE,
