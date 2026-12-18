@@ -365,3 +365,46 @@ export function Other({ props }: { props: Props }) {
     </View>
   );
 }
+
+/**
+ * The optional free-text note shown beside a component's own send button(s)
+ * (Form submit, Plan approval, Decision options, Findings fixes, List rows):
+ * whatever is typed there rides along with whichever button is pressed.
+ * The draft is persisted per component instance, like the ButtonGroup note.
+ */
+export function useAttachedNote(key: string) {
+  const [draft, setDraft] = usePersistedState(`attached-note:${key}`, "", (stored) =>
+    typeof stored === "string" ? stored : null,
+  );
+  return { draft, setDraft, clearDraft: () => setDraft("") };
+}
+
+export function AttachedNoteField({
+  draft,
+  onDraftChange,
+}: {
+  draft: string;
+  onDraftChange(text: string): void;
+}) {
+  const { theme } = useUiRuntime();
+  return (
+    <TextInput
+      value={draft}
+      multiline
+      placeholder="补充说明（可选，会随所点按钮一起发送）"
+      placeholderTextColor={theme.colors.foregroundMuted}
+      onChangeText={onDraftChange}
+      style={{
+        borderRadius: 8,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: theme.colors.border,
+        backgroundColor: theme.colors.surface1,
+        color: theme.colors.foreground,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        fontSize: 12.5,
+        minHeight: 38,
+      }}
+    />
+  );
+}

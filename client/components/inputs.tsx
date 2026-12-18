@@ -45,7 +45,7 @@ import {
 import { ErrorLine, RenderNodes, type GroupedButton } from "../node-renderer";
 import { DISMISSED_ANSWER } from "../../shared/logic/answer";
 import { ButtonNoteContext, propsKey, usePersistedState, useUiRuntime } from "../runtime";
-import { useItemFeedback } from "./feedback";
+import { AttachedNoteField, useAttachedNote, useItemFeedback } from "./feedback";
 import { LoadedImageView } from "./content";
 
 function FieldLabel({ label, value }: { label: string | null; value?: string }) {
@@ -1060,26 +1060,7 @@ export function ButtonGroup({ buttons }: { buttons: readonly GroupedButton[] }) 
             <React.Fragment key={b.key}>{b.element}</React.Fragment>
           ))}
         </View>
-        {showNote ? (
-          <TextInput
-            value={draft}
-            multiline
-            placeholder="Add a note (optional)"
-            placeholderTextColor={theme.colors.foregroundMuted}
-            onChangeText={setDraft}
-            style={{
-              borderRadius: 8,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: theme.colors.border,
-              backgroundColor: theme.colors.surface1,
-              color: theme.colors.foreground,
-              paddingHorizontal: 10,
-              paddingVertical: 7,
-              fontSize: 12.5,
-              minHeight: 38,
-            }}
-          />
-        ) : null}
+        {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} /> : null}
       </View>
     </ButtonNoteContext.Provider>
   );
@@ -1090,6 +1071,7 @@ export function Form({ props }: { props: Props }) {
   const children = nodes(props.children);
   const submitLabel = optionalText(props.submit) ?? "Submit";
   const formNode: UiNode = { kind: "node", type: "Form", key: "form", props };
+  const note = useAttachedNote(`form:${propsKey(props.children)}`);
 
   return (
     <View style={{ gap: 10 }}>
@@ -1110,14 +1092,17 @@ export function Form({ props }: { props: Props }) {
           )}
         </View>
       ) : (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <View style={{ gap: 8 }}>
+          <AttachedNoteField draft={note.draft} onDraftChange={note.setDraft} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               const msg = formMessage(formNode);
-              if (msg.trim() !== "") {
-                void run([{ kind: "action", type: "send", text: msg }]);
-              }
+              if (msg.trim() === "" && note.draft.trim() === "") return;
+              const attached = appendNote([{ kind: "action", type: "send", text: msg }], note.draft);
+              note.clearDraft();
+              void run(attached.actions);
             }}
             style={{
               alignSelf: "flex-start",
@@ -1134,6 +1119,7 @@ export function Form({ props }: { props: Props }) {
           <Pressable accessibilityRole="button" onPress={dismiss}>
             <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12.5 }}>Dismiss</Text>
           </Pressable>
+          </View>
         </View>
       )}
     </View>
@@ -1175,26 +1161,7 @@ export function FollowUps({ props }: { props: Props }) {
           </Pressable>
         ))}
       </View>
-      {showNote ? (
-        <TextInput
-          value={draft}
-          multiline
-          placeholder="Add a note (optional)"
-          placeholderTextColor={theme.colors.foregroundMuted}
-          onChangeText={setDraft}
-          style={{
-            borderRadius: 8,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface1,
-            color: theme.colors.foreground,
-            paddingHorizontal: 10,
-            paddingVertical: 7,
-            fontSize: 12.5,
-            minHeight: 38,
-          }}
-        />
-      ) : null}
+      {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} /> : null}
     </View>
   );
 }

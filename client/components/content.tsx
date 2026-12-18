@@ -12,7 +12,8 @@ import { finiteNumber, isNode, list, optionalText, text, tone, type Props } from
 import { InlineMarkdown, MarkdownText } from "../markdown";
 import { ErrorLine, RenderNode } from "../node-renderer";
 import { InTableContext, propsKey, toneColor, toneMutedColor, useUiRuntime, type ImageUrl } from "../runtime";
-import { useItemFeedback } from "./feedback";
+import { AttachedNoteField, useAttachedNote, useItemFeedback } from "./feedback";
+import { appendNote } from "../../shared/logic/button-state";
 
 export function Text({ props }: { props: Props }) {
   const { theme, compact } = useUiRuntime();
@@ -516,8 +517,10 @@ export function Sources({ props }: { props: Props }) {
 }
 
 export function List({ props }: { props: Props }) {
-  const { theme, run } = useUiRuntime();
+  const { theme, run, setQueued } = useUiRuntime();
   const rows = parseListRows(props.items);
+  const note = useAttachedNote(`list:${propsKey(props.items)}`);
+  const hasActions = rows.some((row) => row.actions.length > 0);
   const feedback = useItemFeedback(`list:${propsKey(props.items)}`, {
     comments: props.comments === true,
     editable: props.editable === true,
@@ -580,7 +583,25 @@ export function List({ props }: { props: Props }) {
         return (
           <View key={idx}>
             {item.actions.length > 0 ? (
-              <Pressable accessibilityRole="button" onPress={() => void run(item.actions)}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const attached = appendNote(item.actions, note.draft);
+                  if (attached.mode === "send") {
+                    note.clearDraft();
+                    void run(attached.actions);
+                  } else if (attached.mode === "queue") {
+                    const text = note.draft.trim();
+                    if (text !== "") {
+                      setQueued(`list-note:${propsKey(props.items)}`, text);
+                      note.clearDraft();
+                    }
+                    void run(item.actions);
+                  } else {
+                    void run(item.actions);
+                  }
+                }}
+              >
                 {rowContent}
               </Pressable>
             ) : (
@@ -590,6 +611,11 @@ export function List({ props }: { props: Props }) {
           </View>
         );
       })}
+      {hasActions ? (
+        <View style={{ padding: 10 }}>
+          <AttachedNoteField draft={note.draft} onDraftChange={note.setDraft} />
+        </View>
+      ) : null}
     </View>
   );
 }

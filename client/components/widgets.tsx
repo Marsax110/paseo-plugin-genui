@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { hasOwnNumber } from "../../shared/logic/reply";
-import { useItemFeedback } from "./feedback";
+import { AttachedNoteField, useAttachedNote, useItemFeedback } from "./feedback";
+import { appendNote } from "../../shared/logic/button-state";
 import { CheckBox } from "./inputs";
 import {
   decisionMessage,
@@ -351,6 +352,7 @@ export function Plan({ props }: { props: Props }) {
     comments: props.comments === true,
     editable: props.editable === true,
   });
+  const note = useAttachedNote(`plan:${propsKey(props.steps)}`);
   if (error) return <ErrorLine message={error} />;
   const total = planTotal(steps, checked);
 
@@ -414,6 +416,7 @@ export function Plan({ props }: { props: Props }) {
           </View>
         );
       })}
+      {answer ? null : <AttachedNoteField draft={note.draft} onDraftChange={note.setDraft} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
           {total.total ? `Estimated total: ${formatQuantity(total.total)}` : `${checked.filter(Boolean).length} steps selected`}
@@ -423,8 +426,11 @@ export function Plan({ props }: { props: Props }) {
         ) : (
           <Pressable
             onPress={() => {
-              const msg = planMessage(steps, checked, "");
-              if (msg) void run([{ kind: "action", type: "send", text: msg }]);
+              const msg = planMessage(steps, checked, note.draft);
+              if (msg) {
+                note.clearDraft();
+                void run([{ kind: "action", type: "send", text: msg }]);
+              }
             }}
             style={{
               paddingHorizontal: 12,
@@ -444,8 +450,9 @@ export function Plan({ props }: { props: Props }) {
 }
 
 export function Decision({ props }: { props: Props }) {
-  const { theme, monoFont, run } = useUiRuntime();
+  const { theme, monoFont, run, answer, superseded } = useUiRuntime();
   const feedback = useItemFeedback(`decision:${propsKey(props.options)}`, { comments: props.comments === true, editable: false });
+  const note = useAttachedNote(`decision:${propsKey(props.options)}`);
   const parsed = readDecision(props.options, props.criteria);
   if (!parsed.ok) return <ErrorLine message={parsed.error} />;
   const { model } = parsed;
@@ -550,7 +557,9 @@ export function Decision({ props }: { props: Props }) {
               <Pressable
                 onPress={() => {
                   const msg = decisionMessage(model, entry.index, weights);
-                  void run([{ kind: "action", type: "send", text: msg }]);
+                  const attached = appendNote([{ kind: "action", type: "send", text: msg }], note.draft);
+                  note.clearDraft();
+                  void run(attached.actions);
                 }}
                 style={{
                   alignSelf: "flex-start",
@@ -575,6 +584,7 @@ export function Decision({ props }: { props: Props }) {
           );
         })}
       </View>
+      {answer || superseded ? null : <AttachedNoteField draft={note.draft} onDraftChange={note.setDraft} />}
     </View>
   );
 }
