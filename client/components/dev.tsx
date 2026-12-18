@@ -42,7 +42,8 @@ import {
 import { finiteNumber, optionalText, text, type Props } from "../../shared/logic/values";
 import { ErrorLine } from "../node-renderer";
 import { propsKey, toneColor, usePersistedState, useUiRuntime } from "../runtime";
-import { useItemFeedback } from "./feedback";
+import { AttachedNoteField, useAttachedNote, useItemFeedback } from "./feedback";
+import { appendNote } from "../../shared/logic/button-state";
 
 export function Logs({ props }: { props: Props }) {
   const { theme } = useUiRuntime();
@@ -252,6 +253,7 @@ export function Findings({ props }: { props: Props }) {
     comments: props.comments === true,
     editable: props.editable === true,
   });
+  const note = useAttachedNote(`findings:${propsKey(props.items)}`);
   if (!parsed.ok) return <ErrorLine message={parsed.error} />;
   const { report } = parsed;
   // Only findings that still need a fix get fix buttons: a fixed, confirmed, rejected or won't-fix item is done.
@@ -274,7 +276,11 @@ export function Findings({ props }: { props: Props }) {
           <Pressable
             onPress={() => {
               const msg = fixAllMessage(open, report.scale);
-              if (msg) void run([{ kind: "action", type: "send", text: msg }]);
+              if (msg) {
+                const attached = appendNote([{ kind: "action", type: "send", text: msg }], note.draft);
+                note.clearDraft();
+                void run(attached.actions);
+              }
             }}
             style={{
               paddingHorizontal: 10,
@@ -289,6 +295,7 @@ export function Findings({ props }: { props: Props }) {
           </Pressable>
         ) : null}
       </View>
+      {open.length > 0 ? <AttachedNoteField draft={note.draft} onDraftChange={note.setDraft} /> : null}
       {report.findings.map((item, idx) => {
         const loc = findingLocation(item);
         const original = { title: item.title, detail: item.detail ?? "" };
@@ -357,7 +364,9 @@ export function Findings({ props }: { props: Props }) {
               needsFix(item) ? <Pressable
                 onPress={() => {
                   const msg = fixThisMessage(item);
-                  void run([{ kind: "action", type: "send", text: msg }]);
+                  const attached = appendNote([{ kind: "action", type: "send", text: msg }], note.draft);
+                  note.clearDraft();
+                  void run(attached.actions);
                 }}
                 style={{
                   alignSelf: "flex-start",

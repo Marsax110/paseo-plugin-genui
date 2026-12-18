@@ -70,7 +70,7 @@ export function LoadingPlaceholder({
   );
 }
 
-export function RenderNode({ node }: { node: UiNode }): ReactNode {
+export function RenderNode({ node, grouped = false }: { node: UiNode; grouped?: boolean }): ReactNode {
   if (node.type === "Error") return <ErrorLine message={text(node.props.message)} />;
   if (node.type === "Loading") {
     return (
@@ -82,7 +82,15 @@ export function RenderNode({ node }: { node: UiNode }): ReactNode {
   }
   if (!renderersMap) return null;
   const Renderer = renderersMap[node.type];
-  return <Renderer props={node.props} />;
+  const element = <Renderer props={node.props} />;
+  // A lone Button/Other rendered directly (Grid tile, Tabs pane, Table cell…)
+  // still gets its ButtonGroup, so the optional note field shows; RenderNodes
+  // passes grouped because it builds the group itself.
+  if (!grouped && buttonGroupComponent && isButtonLike(node)) {
+    const Group = buttonGroupComponent;
+    return <Group buttons={[{ key: node.key, type: node.type, props: node.props, element }]} />;
+  }
+  return element;
 }
 
 /** Buttons and Other sit together in one wrapping, left-aligned group. */
@@ -107,10 +115,10 @@ export function RenderNodes({
     seen.add(node.key);
     const element = isolate ? (
       <NodeBoundary key={key} node={node}>
-        <RenderNode node={node} />
+        <RenderNode node={node} grouped />
       </NodeBoundary>
     ) : (
-      <RenderNode key={key} node={node} />
+      <RenderNode key={key} node={node} grouped />
     );
 
     if (!isButtonLike(node) || !Group) {
