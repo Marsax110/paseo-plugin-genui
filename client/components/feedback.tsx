@@ -382,16 +382,18 @@ export function useAttachedNote(key: string) {
 export function AttachedNoteField({
   draft,
   onDraftChange,
+  placeholder = "补充说明（可选，会随所点按钮一起发送）",
 }: {
   draft: string;
   onDraftChange(text: string): void;
+  placeholder?: string;
 }) {
   const { theme } = useUiRuntime();
   return (
     <TextInput
       value={draft}
       multiline
-      placeholder="补充说明（可选，会随所点按钮一起发送）"
+      placeholder={placeholder}
       placeholderTextColor={theme.colors.foregroundMuted}
       onChangeText={onDraftChange}
       style={{

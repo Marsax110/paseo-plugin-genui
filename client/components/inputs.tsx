@@ -1060,7 +1060,7 @@ export function ButtonGroup({ buttons }: { buttons: readonly GroupedButton[] }) 
             <React.Fragment key={b.key}>{b.element}</React.Fragment>
           ))}
         </View>
-        {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} /> : null}
+        {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} placeholder="Add a note (optional)" /> : null}
       </View>
     </ButtonNoteContext.Provider>
   );
@@ -1161,7 +1161,7 @@ export function FollowUps({ props }: { props: Props }) {
           </Pressable>
         ))}
       </View>
-      {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} /> : null}
+      {showNote ? <AttachedNoteField draft={draft} onDraftChange={setDraft} placeholder="Add a note (optional)" /> : null}
     </View>
   );
 }
