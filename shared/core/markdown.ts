@@ -1,6 +1,7 @@
 // A static markdown rendering of an evaluated UI for clients that cannot run
 // it (mobile app, notifications, CLI): readable on a phone, no HTML.
 import type { LoadedData } from "./data";
+import { fence } from "./fence";
 import { isSafePaseoLink } from "../logic/paseo-link";
 import { acceptanceVerdict, cellsLine, checkLabel, isCellGap, isGap, needsPlaces, ownerContradiction, readAcceptance, type Check, type Evidence as AcceptanceEvidence } from "./acceptance";
 import { conditionDifferences, conditionsWarning, readCompare, type CompareImage } from "./compare";
@@ -244,13 +245,6 @@ function table(columns: readonly Value[], rows: readonly Value[]): string {
   if (width === 0) return "";
   const line = (cells: readonly string[]) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
   return [line(header), line(Array(width).fill("---")), ...body.map(line)].join("\n");
-}
-
-/** A fenced block whose fence is longer than any backtick run inside. */
-function fence(code: string, language: string): string {
-  const longest = (code.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 2);
-  const ticks = "`".repeat(longest + 1);
-  return `${ticks}${language}\n${code.replace(/\n$/, "")}\n${ticks}`;
 }
 
 /** An input's label (its bound state's name when unlabeled) and current value. */
