@@ -42,7 +42,7 @@ it("only selects the interactive renderer for usable details", () => {
 it.each([true, false])("shows a compilable inline Diagram with web lookups %s", (web) => {
   const prompt = buildFullInstructions(web);
   expect(prompt).not.toContain("Use gen-ui Diagram only");
-  const example = prompt.split("```ui\n").map(s => s.split("```")[0]!).find(s => s.startsWith('Card("Login implementation"'));
+  const example = prompt.split("```ui\n").map(s => s.split("```")[0]!).find(s => s.startsWith('Card("How a login is handled"'));
   expect(example).toContain('Diagram("flowchart');
   expect(compile(example!).diagnostics).toEqual([]);
 });
