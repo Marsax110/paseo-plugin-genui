@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { openExternalUrl, useAgent, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { openExternalUrl, useRpc, useAgent, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Icon, copyText, useRevealedText, useToast } from "@getpaseo/plugin/client/react-native";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +14,8 @@ import {
   type Program,
 } from "../shared/core";
 import type { Action, Diagnostic, Value } from "../shared/core/types";
-import type { GenUiBlockData, GenUiTextData } from "../shared/rpc";
+import { mobileHost } from "../shared/mobile-host";
+import { openAppRpc, type GenUiBlockData, type GenUiTextData } from "../shared/rpc";
 import { useAudioLoader, useImageLoader, useLoadedData, useTextLoader, type FileScope } from "./loaders";
 import { appTitle } from "../shared/logic/app-title";
 import { composeReply } from "../shared/logic/reply";
@@ -24,6 +25,7 @@ import { answerThenDeliver, DISMISSED_ANSWER } from "../shared/logic/answer";
 import { UiRuntimeContext, useTypography, type UiRuntime } from "./runtime";
 import { Text, TypographyProvider } from "./typography";
 import {
+  appStyles,
   canRenderWebIframe,
   mountSandboxedAppIframe,
   openWorkspaceFile,
@@ -351,6 +353,37 @@ function SourceFooter({
   );
 }
 
+function BrowserButton({ html, theme }: { html: string; theme: PluginTheme }) {
+  const publish = useRpc(openAppRpc);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function open() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { url } = await publish({ html });
+      await openExternalUrl(url);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => void open()} style={{ paddingVertical: 12 }}>
+        <Text style={{ color: theme.colors.accent, fontWeight: "600" }}>
+          {busy ? "Opening…" : "Open in phone browser"}
+        </Text>
+      </Pressable>
+      <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+        Runs generated scripts. Anyone who can reach the host and has the link can view it for up to 2 hours.
+      </Text>
+      {failed && <Text style={{ color: theme.colors.statusDanger }}>Could not open page. Check the host address and 1 MiB limit, or use desktop.</Text>}
+    </View>
+  );
+}
+
 export function AppBlockView({
   html,
   complete,
@@ -432,9 +465,13 @@ export function AppBlockView({
               <Text style={{ color: theme.colors.foreground, fontSize: 14, fontWeight: "600" }}>
                 {appTitle(html)}
               </Text>
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-                Open on desktop to run this app.
-              </Text>
+              {mobileHost ? (
+                <BrowserButton theme={theme} html={'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + appStyles(theme, typography) + html} />
+              ) : (
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+                  Open on desktop to run this app.
+                </Text>
+              )}
             </View>
           )}
           {error ? (

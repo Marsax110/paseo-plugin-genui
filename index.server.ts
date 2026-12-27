@@ -10,7 +10,10 @@ import {
 import { buildFullInstructions, GENUI_MARKER } from "./shared/instructions";
 
 import { GENUI_OFF_ENV, genuiOptedOut } from "./shared/opt-out";
+import { createAppPages } from "./server/app-page";
+import { mobileHost } from "./shared/mobile-host";
 import {
+  openAppRpc,
   appendDemoRpc,
   checkUiRpc,
   galleryAudioRpc,
@@ -197,6 +200,9 @@ export default function contribute(server: PluginServerContext) {
     };
   });
 
+  const pages = createAppPages(mobileHost);
+  server.handle(openAppRpc, async ({ html }) => ({ url: await pages.register(html) }));
+
   server.handle(loadDataRpc, ({ agentId, path, raw }, { paseo }) =>
     loadAgentFile(paseo, agentId, path, { raw }),
   );
@@ -294,6 +300,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   return () => {
+    void pages.close();
     unsubscribeSettings();
   };
 }
